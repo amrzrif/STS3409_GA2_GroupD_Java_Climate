@@ -4,8 +4,8 @@ Interactive ShinyR dashboard for hypothesis testing, generalised linear models a
 climate data for **Java, Indonesia, 1964-2014**. STS3409 Computational Statistics, Group Assignment 2.
 It extends our GA1 maximum likelihood dashboard.
 
-- **Live app:** [add GA2 link after deployment]
-- **Report and slides:** [add links]
+- **Live app:** https://group-d.shinyapps.io/STS3409_GA2_Java_Climate/ 
+
 
 ## Features
 | Tab | What it does |
