@@ -1,0 +1,6 @@
+Package: java-climate-mle
+Title: Inference and Anomaly Detection Dashboard for Java Climate Data (STS3409 GA2)
+Version: 1.0.0
+Type: Shiny
+Depends: R (>= 4.1.0)
+Imports: shiny, bslib, plotly, DT, ggplot2, MASS
