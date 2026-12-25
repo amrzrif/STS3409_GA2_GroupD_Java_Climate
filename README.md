@@ -65,6 +65,6 @@ then commit `renv.lock`.
 ## Team
 | Member | GA2 responsibility |
 |---|---|
-| Member 1: [name] | Outliers, final app, GitHub, deployment |
-| Member 2: [name] | Tests & ANOVA, final report |
-| Member 3: [name] | GLM, final slides |
+| Member 1: Qiu Tianshuo | Outliers|
+| Member 2: Chow Gui Zhe | Tests & ANOVA|
+| Member 3: Amir Zarif | GLM |
