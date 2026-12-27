@@ -1,4 +1,4 @@
-# GA2 modules: inference/ANOVA, GLM, outliers
+# GA2 modules: inference/ANOVA (Tab 5), GLM (Tab 6), outliers (Tab 7)
 VARS <- c("Solar radiation (W/m2)"="sw_rad_wm2", "Evapotranspiration (mm/day)"="evap_mm_day", "Specific humidity (g/kg)"="qair_g_kg")
 PAL <- c("#0072B2","#E69F00","#009E73","#CC79A7","#D55E00","#56B4E9")
 EL <- c(1965,1972,1982,1987,1991,1997,2009); LA <- c(1973,1975,1988,1998,1999,2007,2010)
@@ -28,15 +28,7 @@ ga2_tabs <- list(
          helpText("Uses one mean per year (per season) to reduce daily autocorrelation.")),
     mainPanel(width=9, uiOutput("a_msg"), plotlyOutput("a_plot"), h5("Test results"), tableOutput("a_tab"),
               h5("Tukey pairwise comparisons"), DTOutput("a_tuk")))),
-  tabPanel("6. GLM", icon=icon("chart-line"), sidebarLayout(
-    side(selectInput("g_type","Response type",c("Monthly mean"="m","Extreme days per year (count)"="c")),
-         selectInput("g_var","Response variable",VARS,"evap_mm_day"),
-         conditionalPanel("input.g_type=='m'",
-           selectInput("g_fam","Family / link",c("Gamma (log)","Gaussian (identity)")),
-           checkboxGroupInput("g_x","Predictors",c("Time trend"="time","Season"="season",VARS),c("time","season"))),
-         conditionalPanel("input.g_type=='c'", selectInput("g_cf","Family",c("Negative Binomial","Poisson")),
-           sliderInput("g_q","Extreme = above percentile",.9,.99,.95,.01))),
-    mainPanel(width=9, uiOutput("g_info"), tableOutput("g_coef"), plotlyOutput("g_diag",height="600px")))),
+  tabPanel("6. GLM", icon=icon("sliders"), mod_glm_ui("glm")),
   tabPanel("7. Outliers", icon=icon("triangle-exclamation"), sidebarLayout(
     side(selectInput("o_method","Method",c("Mahalanobis","Z-score","Modified Z","IQR")), selectInput("o_var","Variable to display",VARS),
          conditionalPanel("input.o_method=='Mahalanobis'", sliderInput("o_p","Chi-square cutoff",.95,.999,.999,.001)),
@@ -49,7 +41,7 @@ ga2_tabs <- list(
       tabPanel("All flagged days", DTOutput("o_tab")))))))
 
 ga2_server <- function(input, output, session, dat) {
-  m <- monthly(dat)
+  # ---- Tab 5: Tests & ANOVA ----
   adat <- reactive({ g <- input$a_grp
     a <- aggregate(list(y=dat[[input$a_var]]), list(year=dat$year, season=dat$season), mean)
     if (g!="season") a <- aggregate(list(y=a$y), list(year=a$year), FUN=mean)
@@ -65,29 +57,10 @@ ga2_server <- function(input, output, session, dat) {
       format.pval(s$`Pr(>F)`[1],3), s$`Sum Sq`[1]/sum(s$`Sum Sq`), format.pval(shapiro.test(resid(fit))$p.value,3), format.pval(bartlett.test(y~g,a)$p.value,3))) })
   output$a_tuk <- renderDT({ t <- as.data.frame(TukeyHSD(aov(y~g,adat()))$g); datatable(signif(t,4), options=list(dom="tp")) })
 
-  gfit <- reactive({ v <- input$g_var
-    if (input$g_type=="c") {
-      cnt <- aggregate(list(n=dat[[v]] > quantile(dat[[v]], input$g_q)), list(year=dat$year), sum)
-      cnt$time <- cnt$year-min(cnt$year); cnt$enso <- enso(cnt$year)
-      f <- if (input$g_cf=="Poisson") glm(n~time+enso, poisson, cnt) else suppressWarnings(MASS::glm.nb(n~time+enso, data=cnt))
-    } else {
-      x <- setdiff(input$g_x, v); validate(need(length(x)>0,"Pick at least one predictor other than the response."))
-      fam <- if (input$g_fam=="Gamma (log)") Gamma("log") else gaussian()
-      f <- glm(reformulate(x,v), fam, m)
-    }
-    f })
-  output$g_coef <- renderTable({ x <- as.data.frame(coef(summary(gfit()))); x$`exp(est)` <- exp(x[,1])
-    cbind(Term=rownames(x), as.data.frame(lapply(x, format, digits=3), check.names=FALSE)) })
-  output$g_info <- renderUI({ f <- gfit()
-    div(class="alert alert-info", sprintf("AIC %.1f | deviance explained %.1f%% | dispersion %.3g | lag-1 residual autocorrelation %.2f (if large, standard errors are too small). With a log link, exp(est) is a multiplicative effect.",
-      AIC(f), 100*(1-f$deviance/f$null.deviance), summary(f)$dispersion, acf(resid(f),plot=FALSE)$acf[2])) })
-  output$g_diag <- renderPlotly({ f <- gfit(); r <- rstandard(f); ck <- cooks.distance(f); q <- qqnorm(r, plot.it=FALSE)
-    pt <- function(x,y,t) plot_ly(x=x,y=y,type="scatter",mode="markers",marker=list(color=PAL[1],size=5)) %>% layout(xaxis=list(title=t))
-    subplot(pt(fitted(f),r,"Fitted vs std. residual"), pt(q$x,q$y,"Normal Q-Q"),
-            pt(fitted(f),sqrt(abs(r)),"Fitted vs sqrt|residual|"),
-            plot_ly(x=seq_along(ck),y=ck,type="bar",marker=list(color=ifelse(ck>4/length(ck),PAL[5],PAL[1]))) %>% layout(xaxis=list(title="Cook's distance (orange > 4/n)")),
-            nrows=2, titleX=TRUE, margin=.07) %>% layout(showlegend=FALSE) })
+  # ---- Tab 6: GLM (modular engine in R/glm_engine.R + R/mod_glm.R) ----
+  glm_eng <- mod_glm_server("glm", dat)
 
+  # ---- Tab 7: Outliers ----
   od <- reactive({ d <- flag_outliers(dat, input$o_var, input$o_method, input$o_k, input$o_p)
     d[d$year>=input$o_yr[1] & d$year<=input$o_yr[2],] })
   out <- reactive({ o <- od()[od()$flag,]; o[order(-abs(o$score)), c("date","season","enso",unname(VARS),"score")] })
