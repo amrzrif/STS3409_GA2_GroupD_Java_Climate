@@ -1,7 +1,3 @@
-# ==============================================================================
-# R/mod_glm.R -- Shiny Module for Tab 6: General Linear Models (GLM)
-# Follows the exact UI/UX conventions of mle_engine.R & ui.R
-# ==============================================================================
 
 mod_glm_ui <- function(id) {
   ns <- NS(id)
