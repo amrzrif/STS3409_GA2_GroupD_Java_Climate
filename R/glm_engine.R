@@ -1,9 +1,3 @@
-# ==============================================================================
-# R/glm_engine.R -- GLM fitting engine, family comparison, sensitivity check,
-# and publication-ready diagnostic plots (Tab 6: GLM)
-# Strictly aligned with STS3409 Chapters 2-8 & GA2 rubric (base stats, MASS,
-# ggplot2, plotly only)
-# ==============================================================================
 
 # ---- Fallback labels if sourced standalone outside Shiny ---------------------
 GLM_VAR_LABELS <- c(
